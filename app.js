@@ -6,61 +6,60 @@
   const app = document.getElementById('app');
   const announcer = document.getElementById('announcer');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const LETTERS = ['(a)', '(b)', '(c)', '(d)'];
 
   let state = { course: '', step: 0, answers: [], locked: false, result: null, format: 'story' };
-  let bubbleTimer = null;
 
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const pick = arr => arr[Math.floor(Math.random() * arr.length)];
   const say = msg => { announcer.textContent = ''; setTimeout(() => { announcer.textContent = msg; }, 30); };
   const focusTitle = () => { const h = app.querySelector('h1,h2'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } window.scrollTo(0, 0); };
   const courseLabel = () => state.course.trim() || 'This course';
+  const outOf10 = p => Math.round(p / 10);
 
-  function clear() { clearInterval(bubbleTimer); document.onkeydown = null; }
+  function today() {
+    const d = new Date();
+    const n = d.getDate();
+    const sfx = (n % 100 >= 11 && n % 100 <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th');
+    return `${d.toLocaleDateString('en-GB', { weekday: 'long' })}, ${n}${sfx} ${d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })}`;
+  }
 
-  /* ---------- Home ---------- */
+  function clear() { document.onkeydown = null; }
+
+  /* ---------- Home: exercise book cover + note ---------- */
   function home() {
     clear();
     state = { course: '', step: 0, answers: [], locked: false, result: null, format: 'story' };
     app.innerHTML = `
-      <section class="hero">
-        <div>
-          <div class="eyebrow">The exam reality check</div>
-          <h1>I go <em>pass?</em></h1>
-          <p class="intro">Eight honest questions about attendance, slides, past questions and sleep. You get a Pass Meter, a verdict with small roasting, and a plan for the days you have left.</p>
-          <button class="primary" id="start">Check my chances <span aria-hidden="true">→</span></button>
-          <p class="tiny">About 60 seconds. Nothing is saved.</p>
-        </div>
-        <div class="art" aria-hidden="true">
-          <div class="float" id="b1">${esc(C.bubbles[0])}</div>
-          <div class="slip">
-            <div class="slip-top"><span>RESULT SLIP</span><span>SEM 1</span></div>
-            <div class="slip-row"><span>Course</span><b>??? 101</b></div>
-            <div class="slip-row"><span>Attendance</span><b>👀</b></div>
-            <div class="slip-row"><span>Past questions</span><b>…</b></div>
-            <div class="slip-row"><span>Sleep</span><b>3hrs</b></div>
-            <div class="slip-row"><span>Remark</span><b>Hmm.</b></div>
-            <div class="grade">?</div>
+      <section class="home">
+        <div class="cover" aria-hidden="true">
+          <div class="cover-top"><span>EXERCISE BOOK</span><span>40 LEAVES</span></div>
+          <div style="flex:1"></div>
+          <div class="label">
+            <div><b>Name:</b> <span>Anybody wey dey fear exam</span></div>
+            <div><b>Subject:</b> <span>I go pass?</span></div>
+            <div><b>Class:</b> <span>Exam season</span></div>
+            <div><b>School:</b> <span>Univasity</span></div>
           </div>
-          <div class="float two" id="b2">${esc(C.bubbles[1])}</div>
+          <div class="cover-foot"><span>Keep this book neat</span><span>№ 1</span></div>
+        </div>
+        <div class="page note">
+          <span class="margin-note" style="top:34px">Q.</span>
+          <h1 class="sr-only">I go pass? The exam reality check</h1>
+          <h2>I go pass? 🤔</h2>
+          <p>Answer 8 honest questions about this one course:</p>
+          <ol class="rules">
+            <li>attendance, quizzes &amp; assignments</li>
+            <li>slides, past questions &amp; how you dey study</li>
+            <li>days left &amp; sleep</li>
+          </ol>
+          <p>Then teacher go mark you: <span class="biro underline">score, remark, corrections</span>, plus a card for your status.</p>
+          <p style="margin-top:34px"><button class="btn" id="start">Open the book ✏️</button></p>
+          <p class="small">About 60 seconds. Nothing is saved.</p>
         </div>
       </section>
-      <section class="steps" aria-label="How it works">
-        <div class="step"><span class="num">01</span><div><strong>Name the course</strong><p>The one wey dey give you headache.</p></div></div>
-        <div class="step"><span class="num">02</span><div><strong>Answer honestly</strong><p>Nobody dey watch. Tell the truth.</p></div></div>
-        <div class="step"><span class="num">03</span><div><strong>Get your verdict</strong><p>Pass Meter, roast and a small plan. Share for status.</p></div></div>
-      </section>
-      <footer><span>${esc(C.disclaimer)}</span><span>Answers stay in this tab only.</span></footer>`;
+      <p class="disclaimer">${esc(C.disclaimer)}</p>`;
     document.getElementById('start').onclick = setup;
-    if (!reduced) {
-      let i = 2;
-      bubbleTimer = setInterval(() => {
-        const el = document.getElementById(i % 2 ? 'b2' : 'b1');
-        if (!el) return;
-        el.style.opacity = 0;
-        setTimeout(() => { el.textContent = C.bubbles[i % C.bubbles.length]; el.style.opacity = 1; i++; }, 400);
-      }, 2600);
-    }
     focusTitle();
   }
 
@@ -68,15 +67,15 @@
   function setup() {
     clear();
     app.innerHTML = `
-      <section class="setup">
-        <div class="eyebrow">Step 1</div>
-        <h1>Which course dey worry you?</h1>
-        <p class="sub tiny">Optional. It shows on your result card. Leave it blank if you want to stay low-key.</p>
-        <label class="field" for="course">Course name or code</label>
-        <input class="text-input" id="course" maxlength="32" autocomplete="off" placeholder="e.g. MAT 101, Statistics, That Chemistry course" value="${esc(state.course)}">
-        <div class="actions">
-          <button class="primary" id="go">Start questions <span aria-hidden="true">→</span></button>
-          <button class="link" id="home">Back home</button>
+      <section class="page narrow setup">
+        <div class="date">${esc(today())}</div>
+        <span class="margin-note" style="top:102px">1.</span>
+        <h2>Which course dey worry you?</h2>
+        <label class="field" for="course">Write the course name or code (optional, it shows on your card):</label>
+        <input class="text-input" id="course" maxlength="32" autocomplete="off" placeholder="e.g. MAT 101" value="${esc(state.course)}">
+        <div class="row">
+          <button class="btn" id="go">Start ✍️</button>
+          <button class="link" id="home">Close book</button>
         </div>
       </section>`;
     const input = document.getElementById('course');
@@ -95,20 +94,23 @@
     const n = C.questions.length;
     const chosen = state.answers[state.step];
     app.innerHTML = `
-      <section class="quiz">
-        <div class="topline">
-          <span>Question ${state.step + 1} of ${n}</span>
-          <span>${state.step > 0 ? '<button class="link" id="back">← Back</button> · ' : ''}<button class="link" id="exit">Exit</button></span>
+      <section class="page narrow quiz">
+        <div class="quiz-top">
+          <span class="course">${esc(courseLabel())}</span>
+          <span class="ticks" role="img" aria-label="Question ${state.step + 1} of ${n}">${C.questions.map((_, i) => `<i class="${i < state.step ? 'done' : i === state.step ? 'now' : ''}"></i>`).join('')}</span>
         </div>
-        <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${state.step}" aria-label="Progress"><div style="width:${state.step / n * 100}%"></div></div>
-        <span class="course-tag">${esc(courseLabel())}</span>
-        <div class="eyebrow" style="margin-top:18px">${esc(q.topic)}</div>
+        <span class="margin-note" style="top:136px">Q${state.step + 1}.</span>
+        <div class="topic">${esc(q.topic)}</div>
         <h2>${esc(q.text)}</h2>
-        <div class="options" role="group" aria-label="Answers">
-          ${q.answers.map((a, i) => `<button class="option${chosen === i ? ' picked' : ''}" data-i="${i}"><span>${i + 1}</span>${esc(a.text)}</button>`).join('')}
+        <ul class="options" aria-label="Answers">
+          ${q.answers.map((a, i) => `<li><button class="option${chosen === i ? ' picked' : ''}" data-i="${i}"><span class="letter">${LETTERS[i]}</span><span>${esc(a.text)}</span></button></li>`).join('')}
+        </ul>
+        <div class="react-line" id="reaction" aria-hidden="true"></div>
+        <div class="row" style="margin-top:0">
+          ${state.step > 0 ? '<button class="link" id="back">← Previous question</button>' : ''}
+          <button class="link" id="exit">Close book</button>
+          <span class="hint">Keys 1–4 work too.</span>
         </div>
-        <div class="reaction" id="reaction" aria-hidden="true"></div>
-        <p class="tiny">Tip: press 1–4 on your keyboard.</p>
       </section>`;
     app.querySelectorAll('.option').forEach(b => { b.onclick = () => answer(+b.dataset.i); });
     const back = document.getElementById('back');
@@ -117,7 +119,6 @@
     document.onkeydown = e => {
       const k = parseInt(e.key, 10);
       if (k >= 1 && k <= q.answers.length) answer(k - 1);
-      if (e.key === 'Backspace' && state.step > 0 && document.activeElement.tagName !== 'INPUT') { state.step--; quiz(); }
     };
     focusTitle();
     say(`Question ${state.step + 1} of ${n}. ${q.text}`);
@@ -150,75 +151,72 @@
     clear();
     const r = state.result;
     app.innerHTML = `
-      <section class="result">
-        <div class="eyebrow">${esc(courseLabel())} · verdict</div>
-        <div class="result-head">
-          <div class="big-grade" aria-hidden="true">${esc(r.grade)}</div>
-          <div><h1>${esc(r.name)} ${r.emoji}</h1></div>
+      <section class="page narrow result">
+        <div class="date">${esc(today())}</div>
+        <h2>${esc(courseLabel())}: Exam Readiness</h2>
+        <div class="score-row">
+          <div class="score" aria-label="Score ${outOf10(r.percent)} out of 10">${outOf10(r.percent)}<small>/10</small></div>
+          <div class="remark">${esc(r.remark)}</div>
         </div>
-        <p class="roast">${esc(r.roast)}</p>
-        <div class="meter-wrap">
-          <div class="meter-label"><span>Pass Meter</span><span>${r.percent}%</span></div>
-          <div class="meter" role="img" aria-label="Pass Meter ${r.percent} percent"><span id="pm"></span></div>
-        </div>
-        ${r.crunch ? `<div class="note">${esc(C.crunchNote)}</div>` : ''}
-        <div class="advice">
-          <h3>Real talk</h3>
-          <p>${esc(r.reflection)}</p>
-          <h3>Wetin I fit do?</h3>
-          <ul>
-            <li>${esc(r.nextStep)}</li>
-            ${r.tips.map(t => `<li>${esc(t)}</li>`).join('')}
-          </ul>
-        </div>
-        <div class="breakdown">
-          <h3>Where you stand</h3>
-          <p class="tiny">Higher is better.</p>
-          ${r.categories.map(c => `
-            <div class="cat">
-              <div class="cat-top"><span>${esc(c.name)}</span><span>${c.value}% · ${esc(c.label)}</span></div>
-              <p>${esc(c.description)}</p>
-              <div class="meter" aria-hidden="true"><span data-w="${c.value}"></span></div>
-            </div>`).join('')}
-        </div>
-        <div class="share-panel">
-          <div class="eyebrow">Share your result</div>
-          <fieldset class="format-options">
-            <legend>Card format</legend>
-            <label><input type="radio" name="fmt" value="story" ${state.format === 'story' ? 'checked' : ''}><span>Status / Story</span></label>
-            <label><input type="radio" name="fmt" value="square" ${state.format === 'square' ? 'checked' : ''}><span>Square post</span></label>
+        <p class="verdict">${esc(r.name)} ${r.emoji}</p>
+        <p class="roast">“${esc(r.roast)}”</p>
+        <div class="meter"><span>Pass Meter</span><div class="bar" role="img" aria-label="Pass Meter ${r.percent} percent"><span id="pm"></span></div><b>${r.percent}%</b></div>
+        ${r.crunch ? `<p class="note-red">⚠ ${esc(C.crunchNote)}</p>` : ''}
+
+        <p class="section-h">Teacher's comment</p>
+        <p>${esc(r.reflection)}</p>
+
+        <p class="section-h">Corrections (do am!)</p>
+        <ol class="corrections">
+          <li>${esc(r.nextStep)}</li>
+          ${r.tips.map(t => `<li>${esc(t)}</li>`).join('')}
+        </ol>
+
+        <p class="section-h">Marks breakdown</p>
+        <table class="marks">
+          <tbody>
+            ${r.categories.map(c => `<tr><td>${esc(c.name)}</td><td class="biro">${esc(c.label)}</td><td>${Math.round(c.value / 10)}/10</td></tr>`).join('')}
+          </tbody>
+        </table>
+
+        <div class="share">
+          <p class="section-h">Paste am for your status</p>
+          <fieldset class="formats">
+            <legend>Card size:</legend>
+            <label><input type="radio" name="fmt" value="story" ${state.format === 'story' ? 'checked' : ''}> Status / Story</label>
+            <label><input type="radio" name="fmt" value="square" ${state.format === 'square' ? 'checked' : ''}> Square post</label>
           </fieldset>
           <div class="preview"><canvas id="card" aria-label="Result card preview"></canvas></div>
-          <div class="actions" style="justify-content:center">
-            <button class="primary" id="share">Share <span aria-hidden="true">↗</span></button>
-            <button class="secondary" id="save">Save image</button>
-            <button class="secondary" id="wa">WhatsApp</button>
+          <div class="row" style="margin-top:0;justify-content:center">
+            <button class="btn" id="share">Share ↗</button>
+            <button class="btn ghost" id="save">Save image</button>
+            <button class="btn ghost" id="wa">WhatsApp</button>
           </div>
           <div class="toast" id="toast" role="status"></div>
-          <p class="tiny" style="text-align:center">The card shows the course name you typed, your verdict and Pass Meter. Nothing else.</p>
+          <p class="page-foot">The card shows the course name you wrote, your score, remark and marks breakdown. None of your answers.</p>
         </div>
-        <div class="actions">
-          <button class="secondary" id="again">Check another course</button>
-          <button class="link" id="home">Home</button>
+
+        <div class="row">
+          <button class="btn ghost" id="again">Check another course</button>
+          <button class="link" id="home">Close book</button>
         </div>
-        <footer><span>${esc(C.disclaimer)}</span></footer>
-      </section>`;
-    requestAnimationFrame(() => {
-      document.getElementById('pm').style.width = r.percent + '%';
-      app.querySelectorAll('[data-w]').forEach(s => { s.style.width = s.dataset.w + '%'; });
-    });
+      </section>
+      <p class="disclaimer">${esc(C.disclaimer)}</p>`;
+    requestAnimationFrame(() => { document.getElementById('pm').style.width = r.percent + '%'; });
     app.querySelectorAll('input[name=fmt]').forEach(el => { el.onchange = () => { state.format = el.value; drawCard(); }; });
     document.getElementById('share').onclick = share;
     document.getElementById('save').onclick = save;
     document.getElementById('wa').onclick = whatsapp;
     document.getElementById('again').onclick = () => { state.course = ''; setup(); };
     document.getElementById('home').onclick = home;
+    const fontsReady = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('700 40px Caveat'), document.fonts.load('40px "Patrick Hand"')]) : Promise.resolve();
     drawCard();
+    fontsReady.then(drawCard, drawCard);
     focusTitle();
-    say(`Verdict: ${r.name}. Pass Meter ${r.percent} percent.`);
+    say(`Score ${outOf10(r.percent)} over 10. ${r.remark} ${r.name}`);
   }
 
-  /* ---------- Share card ---------- */
+  /* ---------- Share card (exercise-book page) ---------- */
   function wrap(ctx, text, maxW) {
     const words = text.split(' '); const lines = []; let line = '';
     for (const w of words) {
@@ -227,11 +225,6 @@
     }
     if (line) lines.push(line);
     return lines;
-  }
-
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
   }
 
   function drawCard() {
@@ -243,105 +236,107 @@
     canvas.width = W; canvas.height = H;
     canvas.className = story ? '' : 'square';
     const ctx = canvas.getContext('2d');
-    const ink = '#1F2330', paper = '#F6F2E7', hi = '#FFD447', red = '#C9402B', blue = '#2B4C9B';
-    const F = (w, s) => `${w} ${s}px Arial, Helvetica, sans-serif`;
+    const HAND = '"Patrick Hand", "Comic Sans MS", cursive', PEN = 'Caveat, "Patrick Hand", cursive';
+    const biro = '#1f47b8', red = '#d22f27', ink = '#1d2a44', rule = '#b9d3ec';
+    const L = story ? 72 : 62;           // line height
+    const marginX = story ? 150 : 120;
+    const px = marginX + 40, inner = W - px - 70;
 
-    ctx.fillStyle = paper; ctx.fillRect(0, 0, W, H);
-    // slip
-    const m = story ? 90 : 70;
-    const sx = m, sy = story ? 320 : 70, sw = W - 2 * m, sh = story ? 1150 : H - 140;
-    ctx.fillStyle = ink; roundRect(ctx, sx + 18, sy + 18, sw, sh, 36); ctx.fill();
-    ctx.fillStyle = '#FFFDF7'; roundRect(ctx, sx, sy, sw, sh, 36); ctx.fill();
-    ctx.lineWidth = 5; ctx.strokeStyle = ink; ctx.stroke();
-    // ruled lines
-    ctx.save(); roundRect(ctx, sx, sy, sw, sh, 36); ctx.clip();
-    ctx.strokeStyle = '#ebe5d3'; ctx.lineWidth = 2;
-    for (let y = sy + (story ? 200 : 150); y < sy + sh; y += story ? 64 : 48) { ctx.beginPath(); ctx.moveTo(sx, y); ctx.lineTo(sx + sw, y); ctx.stroke(); }
+    // page
+    ctx.fillStyle = '#fffef9'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = rule; ctx.lineWidth = 3;
+    for (let y = (story ? 250 : 150); y < H; y += L) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    ctx.strokeStyle = '#e0574a'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(marginX, 0); ctx.lineTo(marginX, H); ctx.stroke();
+    // binding shadow
+    const g = ctx.createLinearGradient(0, 0, 40, 0); g.addColorStop(0, 'rgba(0,0,0,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 40, H);
+
+    // header
+    let y = story ? 120 : 80;
+    ctx.fillStyle = biro; ctx.font = `700 ${story ? 52 : 44}px ${PEN}`; ctx.textAlign = 'right';
+    ctx.fillText(today(), W - 60, y); ctx.textAlign = 'left';
+    y = (story ? 250 : 150) - 16 + L;
+    ctx.fillStyle = ink; ctx.font = `${story ? 62 : 44}px ${HAND}`;
+    let course = courseLabel();
+    while (course.length > 1 && ctx.measureText(course + ': Exam Readiness').width > inner) course = course.slice(0, -1);
+    if (course !== courseLabel()) course = course.trim() + '…';
+    ctx.fillText(course + ': Exam Readiness', px, y);
+    ctx.strokeStyle = ink; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(px, y + 10); ctx.lineTo(px + Math.min(inner, ctx.measureText(course + ': Exam Readiness').width), y + 10); ctx.stroke();
+
+    // red score
+    y += story ? 2.6 * L : 2.3 * L;
+    ctx.save(); ctx.translate(px + (story ? 30 : 20), y); ctx.rotate(-0.1);
+    ctx.fillStyle = red; ctx.font = `700 ${story ? 260 : 190}px ${PEN}`;
+    const sc = String(outOf10(r.percent));
+    ctx.fillText(sc, 0, 0);
+    const sw = ctx.measureText(sc).width;
+    ctx.font = `700 ${story ? 120 : 90}px ${PEN}`; ctx.fillText('/10', sw + 6, 0);
+    const tw = sw + ctx.measureText('/10').width + 6;
+    ctx.strokeStyle = red; ctx.lineWidth = story ? 9 : 7; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(-10, 28); ctx.quadraticCurveTo(tw / 2, 50, tw + 20, 22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, 50); ctx.quadraticCurveTo(tw / 2, 70, tw + 10, 46); ctx.stroke();
+    ctx.restore();
+    // remark beside score
+    ctx.save(); ctx.translate(px + (story ? 470 : 370), y - (story ? 110 : 80)); ctx.rotate(-0.05);
+    ctx.fillStyle = red; ctx.font = `700 ${story ? 66 : 50}px ${PEN}`;
+    wrap(ctx, r.remark, inner - (story ? 440 : 340)).slice(0, 3).forEach((l, i) => ctx.fillText(l, 0, i * (story ? 70 : 54)));
     ctx.restore();
 
-    const px = sx + (story ? 70 : 56);
-    const inner = sw - (story ? 140 : 112);
-    let y = sy + (story ? 90 : 70);
-    ctx.fillStyle = ink; ctx.font = F('700', story ? 30 : 24); ctx.textBaseline = 'alphabetic';
-    ctx.fillText('RESULT SLIP', px, y);
-    ctx.textAlign = 'right'; ctx.fillText('I GO PASS?', px + inner, y); ctx.textAlign = 'left';
-    y += story ? 30 : 22;
-    ctx.fillRect(px, y, inner, 5);
-
-    y += story ? 90 : 62;
-    ctx.fillStyle = blue; ctx.font = `700 ${story ? 44 : 34}px "Courier New", monospace`;
-    let course = courseLabel().toUpperCase();
-    const courseMax = inner - (story ? 280 : 215);
-    if (ctx.measureText(course).width > courseMax) {
-      while (course.length > 1 && ctx.measureText(course + '…').width > courseMax) course = course.slice(0, -1);
-      course = course.trim() + '…';
-    }
-    ctx.fillText(course, px, y);
-
-    // grade stamp
-    const gr = story ? 130 : 100;
-    const gx = px + inner - gr + 10, gy = y + (story ? 125 : 80);
-    ctx.save(); ctx.translate(gx, gy); ctx.rotate(-0.22);
-    ctx.strokeStyle = red; ctx.lineWidth = story ? 12 : 9; ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = red; ctx.font = F('700', story ? 150 : 112); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(r.grade, 0, 8); ctx.restore();
-    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-
-    // emoji + verdict
-    y += story ? 170 : 110;
-    ctx.font = `${story ? 130 : 92}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-    ctx.fillText(r.emoji, px, y + (story ? 40 : 30));
-    y += story ? 180 : 125;
-    ctx.fillStyle = ink; ctx.font = F('700', story ? 92 : 64);
-    const vlines = wrap(ctx, r.name, inner);
-    vlines.forEach(l => {
-      const w = ctx.measureText(l).width;
-      ctx.fillStyle = hi; ctx.fillRect(px - 10, y - (story ? 74 : 52), w + 20, story ? 96 : 68);
-      ctx.fillStyle = ink; ctx.fillText(l, px, y); y += story ? 110 : 78;
-    });
-
-    // roast
-    y += story ? 20 : 4;
-    ctx.font = F('400', story ? 42 : 30); ctx.fillStyle = '#3c414c';
-    const rl = wrap(ctx, r.roast, inner);
-    (story ? rl : rl.slice(0, 2)).forEach(l => { ctx.fillText(l, px, y); y += story ? 60 : 42; });
+    // verdict + roast
+    y += story ? 2 * L : 1.6 * L;
+    ctx.fillStyle = ink; ctx.font = `${story ? 66 : 46}px ${HAND}`;
+    wrap(ctx, r.name + ' ' + r.emoji, inner).forEach(l => { ctx.fillText(l, px, y); y += L; });
+    ctx.fillStyle = biro; ctx.font = `700 ${story ? 64 : 44}px ${PEN}`;
+    const rl = wrap(ctx, '“' + r.roast + '”', inner);
+    (story ? rl : rl.slice(0, 2)).forEach(l => { ctx.fillText(l, px, y); y += L; });
 
     // meter
-    y += story ? 50 : 20;
-    ctx.fillStyle = ink; ctx.font = F('700', story ? 34 : 26);
-    ctx.fillText('PASS METER', px, y);
-    ctx.textAlign = 'right'; ctx.fillText(r.percent + '%', px + inner, y); ctx.textAlign = 'left';
-    y += story ? 26 : 18;
-    const mh = story ? 44 : 32;
-    ctx.fillStyle = '#e4ddc9'; roundRect(ctx, px, y, inner, mh, mh / 2); ctx.fill();
-    const grad = ctx.createLinearGradient(px, 0, px + inner, 0);
-    grad.addColorStop(0, red); grad.addColorStop(.55, hi); grad.addColorStop(1, '#6ea13a');
-    ctx.save(); roundRect(ctx, px, y, inner, mh, mh / 2); ctx.clip();
-    ctx.fillStyle = grad; ctx.fillRect(px, y, inner * r.percent / 100, mh); ctx.restore();
-    ctx.lineWidth = 4; ctx.strokeStyle = ink; roundRect(ctx, px, y, inner, mh, mh / 2); ctx.stroke();
+    y += story ? L * .4 : 0;
+    ctx.fillStyle = ink; ctx.font = `${story ? 44 : 36}px ${HAND}`;
+    ctx.fillText('Pass Meter', px, y);
+    const mx = px + (story ? 250 : 200), mw = inner - (story ? 250 : 200) - (story ? 130 : 110), mh = story ? 34 : 26, my = y - mh + 4;
+    ctx.save(); ctx.beginPath(); ctx.rect(mx, my, mw * r.percent / 100, mh); ctx.clip();
+    ctx.strokeStyle = red; ctx.lineWidth = 6;
+    for (let x = mx - 40; x < mx + mw; x += 16) { ctx.beginPath(); ctx.moveTo(x, my + mh); ctx.lineTo(x + 26, my); ctx.stroke(); }
+    ctx.restore();
+    ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(mx, my, mw, mh);
+    ctx.fillStyle = red; ctx.font = `700 ${story ? 58 : 46}px ${PEN}`; ctx.textAlign = 'right';
+    ctx.fillText(r.percent + '%', px + inner, y); ctx.textAlign = 'left';
 
-    // footer outside slip (story) or inside (square)
+    // marks breakdown
+    {
+      y += story ? L * 1.6 : L * 1.2;
+      ctx.fillStyle = red; ctx.font = `700 ${story ? 60 : 44}px ${PEN}`;
+      ctx.fillText('Marks breakdown', px, y);
+      const hw = ctx.measureText('Marks breakdown').width;
+      ctx.strokeStyle = red; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px, y + 10); ctx.lineTo(px + hw, y + 10); ctx.stroke();
+      r.categories.forEach(c => {
+        y += L;
+        ctx.fillStyle = ink; ctx.font = `${story ? 52 : 38}px ${HAND}`; ctx.fillText(c.name, px, y);
+        ctx.fillStyle = red; ctx.font = `700 ${story ? 60 : 44}px ${PEN}`; ctx.textAlign = 'right';
+        ctx.fillText(Math.round(c.value / 10) + '/10', px + inner, y); ctx.textAlign = 'left';
+      });
+    }
+
+    // footer
     if (story) {
-      ctx.textAlign = 'center';
-      ctx.fillStyle = ink; ctx.font = F('700', 46);
-      ctx.fillText('“' + state.cardLine + '”', W / 2, sy + sh + 130);
-      ctx.font = F('700', 58); ctx.fillText('I go pass?', W / 2, H - 120);
-      ctx.font = F('400', 30); ctx.fillStyle = '#565b66';
-      ctx.fillText('Check your own: ' + C.siteUrl.replace(/^https?:\/\//, ''), W / 2, H - 66);
+      ctx.fillStyle = red; ctx.font = `700 60px ${PEN}`; ctx.textAlign = 'center';
+      ctx.save(); ctx.translate(W / 2 + 40, H - 300); ctx.rotate(-0.04); ctx.fillText('“' + state.cardLine + '”', 0, 0); ctx.restore();
+      ctx.fillStyle = ink; ctx.font = `64px ${HAND}`; ctx.fillText('I go pass?', W / 2 + 40, H - 170);
+      ctx.fillStyle = '#5d6270'; ctx.font = `36px ${HAND}`;
+      ctx.fillText('Check yours: ' + C.siteUrl.replace(/^https?:\/\//, ''), W / 2 + 40, H - 110);
       ctx.textAlign = 'left';
     } else {
-      ctx.fillStyle = '#565b66'; ctx.font = F('400', 24);
-      ctx.fillText(C.siteUrl.replace(/^https?:\/\//, ''), px, sy + sh - 40);
+      ctx.fillStyle = '#5d6270'; ctx.font = `30px ${HAND}`;
+      ctx.fillText('I go pass? · ' + C.siteUrl.replace(/^https?:\/\//, ''), px, H - 40);
     }
   }
 
   function toast(msg) { const t = document.getElementById('toast'); if (t) t.textContent = msg; say(msg); }
-
-  function blob() {
-    return new Promise(res => document.getElementById('card').toBlob(res, 'image/png'));
-  }
-
-  const shareText = () => `${courseLabel()}: "${state.result.name}" ${state.result.emoji} Pass Meter ${state.result.percent}%. I go pass? Check yours: ${C.siteUrl}`;
+  const blob = () => new Promise(res => document.getElementById('card').toBlob(res, 'image/png'));
+  const shareText = () => `${courseLabel()}: teacher give me ${outOf10(state.result.percent)}/10 — "${state.result.remark}" ${state.result.emoji} I go pass? Check yours: ${C.siteUrl}`;
   const fileName = () => `i-go-pass-${state.format}.png`;
 
   async function save() {
@@ -353,18 +348,13 @@
     toast('Image saved. Post am for your status. 📸');
   }
 
-  function whatsapp() {
-    window.open('https://wa.me/?text=' + encodeURIComponent(shareText()), '_blank', 'noopener');
-  }
+  function whatsapp() { window.open('https://wa.me/?text=' + encodeURIComponent(shareText()), '_blank', 'noopener'); }
 
   async function share() {
     try {
       const b = await blob();
       const file = new File([b], fileName(), { type: 'image/png' });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], text: shareText() });
-        return;
-      }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: shareText() }); return; }
       if (navigator.share) { await navigator.share({ text: shareText(), url: C.siteUrl }); return; }
       await navigator.clipboard.writeText(shareText());
       toast('Share text copied. Save the image too and post am.');
